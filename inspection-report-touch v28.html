@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inspection Report</title>
+<style>
+  body{
+    margin:0;padding:16px;background:#f6f7fb;
+    font-family:-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;
+    font-size:13px;
+  }
+  .card{
+    background:#fff;border-radius:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,.06);
+    padding:20px;max-width:960px;margin:0 auto 16px;
+  }
+  h1{
+    text-align:center;background:#800020;
+    color:#fff;padding:14px;border-radius:10px;
+    font-size:24px;margin:0 0 16px;
+  }
+  h2{font-size:16px;margin:18px 0 8px;}
+  label{display:block;margin-top:10px;font-weight:600;font-size:13px;}
+  input,textarea,select{
+    width:100%;border:1px solid #ddd;border-radius:10px;
+    padding:8px;font-size:13px;box-sizing:border-box;
+  }
+  textarea{height:140px;resize:none;overflow-y:auto;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+  .photos{display:flex;flex-wrap:wrap;gap:10px;}
+  .photos img{height:120px;border-radius:8px;border:1px solid #ccc;object-fit:cover;}
+  .btns{text-align:center;margin:16px 0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+  button{
+    color:#fff;padding:10px 14px;border-radius:10px;border:0;font-size:13px;
+    cursor:pointer;transition:opacity .2s;
+  }
+  button:hover{opacity:.9;}
+  button.primary{background:#007BFF;}
+  button.secondary{background:#d0d0d0;color:#222;}
+  .checkbox-row{display:flex;gap:24px;align-items:center;margin-top:12px;margin-bottom:8px;}
+  .checkbox-row label{font-weight:400;display:flex;align-items:center;gap:8px;}
+  .checkbox-row input{transform:scale(1.2);accent-color:#0b5;}
+  .counter{font-size:11px;color:#888;text-align:right;margin-top:4px;}
+  @media print{.btns{display:none!important;}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Grosvenor Mobility Inspection Report</h1>
+
+  <h2>1. Inspection Information</h2>
+  <label>Reason for Concern</label>
+  <textarea id="reason" maxlength="400"></textarea>
+  <div class="counter" id="count-reason">0 / 400</div>
+
+  <div class="grid">
+    <div><label>Order Number</label><input id="order"></div>
+    <div><label>Delivered Date</label><input type="date" id="delivered"></div>
+    <div><label>Customer Name</label><input id="customer"></div>
+    <div><label>Postcode</label><input id="postcode"></div>
+    <div><label>Concern Created Date</label><input type="date" id="faultdate"></div>
+    <div><label>Manufacturer</label><input id="manufacturer"></div>
+    <div><label>Agent Name</label><input id="agent"></div>
+    <div><label>Inspected By</label><input id="inspector"></div>
+    <div><label>Inspected Date</label><input type="date" id="inspected"></div>
+  </div>
+
+  <div class="checkbox-row">
+    <label><input type="checkbox" id="chkUph"> Upholstery</label>
+    <label><input type="checkbox" id="chkBed"> Beds</label>
+  </div>
+
+  <h2>2. Assessment</h2>
+  <label>Findings</label>
+  <textarea id="findings" maxlength="400"></textarea>
+  <div class="counter" id="count-findings">0 / 400</div>
+
+  <label>Actions</label>
+  <textarea id="actions" maxlength="400"></textarea>
+  <div class="counter" id="count-actions">0 / 400</div>
+
+  <label>Agent / Installation Team Comments</label>
+  <textarea id="comments" maxlength="400"></textarea>
+  <div class="counter" id="count-comments">0 / 400</div>
+
+  <label>Outcome</label>
+  <select id="outcome">
+    <option value="No Further Action">No Further Action</option>
+    <option value="Action Required">Action Required</option>
+  </select>
+
+  <h2>3. Photos</h2>
+  <input type="file" id="photos" accept="image/*" multiple>
+  <div class="photos" id="photoPreview"></div>
+
+  <div class="btns">
+    <button class="primary" onclick="createPDF()">Create PDF</button>
+    <button class="secondary" onclick="resetForm()">Reset Form</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const ta=['reason','findings','actions','comments'];
+ta.forEach(id=>{
+  const el=document.getElementById(id);
+  const ct=document.getElementById('count-'+id);
+  el.addEventListener('input',()=>{ct.textContent=el.value.length+' / 400';});
+});
+
+const photoInput=document.getElementById('photos');
+const photoPreview=document.getElementById('photoPreview');
+let images=[];
+photoInput.onchange=e=>{
+  images=[];photoPreview.innerHTML='';
+  Array.from(e.target.files).forEach(f=>{
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      images.push(ev.target.result);
+      const img=document.createElement('img');
+      img.src=ev.target.result;
+      photoPreview.appendChild(img);
+    };
+    reader.readAsDataURL(f);
+  });
+};
+
+function resetForm(){
+  document.querySelectorAll('input, textarea').forEach(i=>{
+    if(i.type!=='file'&&i.type!=='checkbox')i.value='';
+  });
+  document.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=false);
+  images=[];photoPreview.innerHTML='';
+  ta.forEach(id=>document.getElementById('count-'+id).textContent='0 / 400');
+}
+
+function createPDF(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'p',unit:'pt',format:'a4'});
+  let y=40;
+  doc.setFontSize(14);
+  doc.text('Grosvenor Mobility Inspection Report',210,y,{align:'center'});
+  y+=30;
+
+  const name=document.getElementById('customer').value||'';
+  const postcode=document.getElementById('postcode').value||'';
+  const order=document.getElementById('order').value||'';
+  const date=document.getElementById('inspected').value||'';
+  const outcome=document.getElementById('outcome').value||'';
+  const filename=`Inspection ${name} ${postcode} ${order} ${date} ${outcome}.pdf`.replace(/\s+/g,' ');
+
+  const fields=['Order Number','Delivered Date','Customer','Postcode','Concern Created Date','Manufacturer','Agent Name','Inspected By','Inspected Date'];
+  const vals=['order','delivered','customer','postcode','faultdate','manufacturer','agent','inspector','inspected'];
+  for(let i=0;i<fields.length;i++){
+    doc.text(`${fields[i]}: ${document.getElementById(vals[i]).value||''}`,40,y);
+    y+=16;
+  }
+
+  const chkU=document.getElementById('chkUph').checked?'Yes':'No';
+  const chkB=document.getElementById('chkBed').checked?'Yes':'No';
+  y+=10;
+  doc.text(`Upholstery: ${chkU}    Beds: ${chkB}`,40,y);
+  y+=20;
+
+  const boxes=[['Reason for Concern','reason'],['Findings','findings'],['Actions','actions'],['Agent / Installation Team Comments','comments']];
+  boxes.forEach(([label,id])=>{
+    doc.text(label,40,y);y+=14;
+    const text=document.getElementById(id).value;
+    const lines=doc.splitTextToSize(text,520);
+    doc.text(lines,40,y);
+    y+=lines.length*14+10;
+  });
+
+  if(images.length>0){
+    doc.addPage();y=40;
+    for(const img of images){
+      doc.addImage(img,'JPEG',40,y,220,150);
+      y+=160;
+      if(y>700){doc.addPage();y=40;}
+    }
+  }
+
+  doc.save(filename);
+}
+</script>
+</body>
+</html>
